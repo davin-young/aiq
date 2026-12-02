@@ -66,17 +66,17 @@ func TestWindowsGateCoversEveryCommand(t *testing.T) {
 			if !quiet || err != nil {
 				t.Errorf("%s: quiet %v, err %v; want quiet", name, quiet, err)
 			}
-		case name == "resume":
+		case name == "resume" || name == "asks":
 			if err == nil {
-				t.Errorf("resume without --print runs on Windows")
+				t.Errorf("%s without a printing subcommand runs on Windows", name)
 			}
-		case windowsReadOnly[name] == nil && hasKey(windowsReadOnly, name):
-			if quiet || err != nil {
-				t.Errorf("%s: quiet %v, err %v; want it to run", name, quiet, err)
-			}
-		default:
+		case windowsRefused[name] == nil && hasKey(windowsRefused, name):
 			if quiet || err == nil {
 				t.Errorf("%s: quiet %v, err %v; want a refusal", name, quiet, err)
+			}
+		default:
+			if quiet || err != nil {
+				t.Errorf("%s: quiet %v, err %v; want it to run", name, quiet, err)
 			}
 		}
 	}
@@ -93,14 +93,18 @@ func TestWindowsGateForms(t *testing.T) {
 		{nil, true},
 		{[]string{"status"}, true},
 		{[]string{"status", "--json"}, true},
-		{[]string{"status", "--refresh"}, false},
+		{[]string{"status", "--refresh"}, true},
 		{[]string{"account", "list"}, true},
-		{[]string{"account"}, false},
-		{[]string{"account", "add", "claude"}, false},
-		{[]string{"account", "login", "claude/x"}, false},
+		{[]string{"account"}, true},
+		{[]string{"account", "add", "claude"}, true},
+		{[]string{"account", "login", "claude/x"}, true},
+		{[]string{"run", "claude", "--", "-p", "hi"}, true},
+		{[]string{"claude", "hi"}, true},
+		{[]string{"shim", "install"}, true},
 		{[]string{"launcher", "list"}, true},
-		{[]string{"launcher", "add", "x"}, false},
+		{[]string{"launcher", "add", "x"}, true},
 		{[]string{"asks", "list", "--all"}, true},
+		{[]string{"asks"}, false},
 		{[]string{"asks", "setup"}, false},
 		{[]string{"asks", "watch"}, false},
 		{[]string{"asks", "service", "status"}, false},
@@ -112,9 +116,13 @@ func TestWindowsGateForms(t *testing.T) {
 		{[]string{"resume", "--launcher", "-p"}, false},
 		{[]string{"resume", "--launcher", "x", "--print"}, true},
 		{[]string{"convo"}, true},
-		{[]string{"daemon", "status"}, false},
-		{[]string{"doctor"}, false},
-		{[]string{"some-launcher", "--", "hi"}, false},
+		{[]string{"daemon", "status"}, true},
+		{[]string{"daemon", "install"}, true},
+		{[]string{"doctor"}, true},
+		{[]string{"long", "claude"}, false},
+		{[]string{"statusline", "install"}, false},
+		{[]string{"statusline", "status"}, true},
+		{[]string{"some-launcher", "--", "hi"}, true},
 	}
 	for _, c := range cases {
 		quiet, err := windowsGate(c.args)
@@ -138,10 +146,11 @@ func TestWindowsGateOffElsewhere(t *testing.T) {
 	}
 }
 
-// What runs on Windows writes nothing outside aiq's own data and config folders: no
-// provider settings, no shims, nothing in the home directory or the working directory, and
-// no lease rows are pruned. Each command must succeed, so it gets as far as printing.
-func TestWindowsReadOnlyCommandsWriteOnlyAiqFolders(t *testing.T) {
+// The printing commands write nothing on Windows outside aiq's own data and config
+// folders: no provider settings, no shims, nothing in the home directory or the working
+// directory. They prune dead leases there as they do on Unix. Each command must succeed,
+// so it gets as far as printing.
+func TestWindowsPrintingCommandsWriteOnlyAiqFolders(t *testing.T) {
 	asWindows(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -165,7 +174,7 @@ func TestWindowsReadOnlyCommandsWriteOnlyAiqFolders(t *testing.T) {
 	t.Chdir(work)
 	// Provider settings and a transcript already in the home must come through untouched.
 	const id = "5e551011-0000-4000-8000-000000000001"
-	c := `"cwd":"` + work + `","sessionId":"` + id + `","timestamp":"2026-09-15T10:00:00Z"`
+	c := `"cwd":` + strconv.Quote(work) + `,"sessionId":"` + id + `","timestamp":"2026-09-15T10:00:00Z"`
 	planted := map[string]string{
 		filepath.Join(home, ".claude", "settings.json"): `{"statusLine":{"type":"command","command":"mine"}}`,
 		filepath.Join(home, ".codex", "config.toml"):    "model = \"x\"\n",
@@ -184,8 +193,8 @@ func TestWindowsReadOnlyCommandsWriteOnlyAiqFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Leases the commands must leave alone: this host's with a dead process, and another
-	// host's older than the age at which pruning drops it.
+	// Leases pruning drops: this host's with a dead process, and another host's older than
+	// the age at which pruning drops it.
 	if err := os.MkdirAll(data, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -238,8 +247,8 @@ func TestWindowsReadOnlyCommandsWriteOnlyAiqFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if leases, err := st.ListLeases(); err != nil || len(leases) != 2 {
-		t.Errorf("leases after the commands: %d, want 2 (%v)", len(leases), err)
+	if leases, err := st.ListLeases(); err != nil || len(leases) != 0 {
+		t.Errorf("leases after the commands: %d, want 0 (%v)", len(leases), err)
 	}
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || p == root || p == home || p == work || keep[p] {

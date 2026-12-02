@@ -1368,6 +1368,32 @@ aiq shim install                 # then add the printed PATH line to your shell 
 aiq daemon install               # launchd (macOS) or systemd --user (Linux)
 ```
 
+### Windows
+
+aiq runs natively on Windows 10 and 11 for routed launches, accounts, polls,
+status and the daemon. Long sessions (`aiq long`), the start menu, the resume
+browser, the asks screens, the status-line install and `aiq ui` are not there
+yet; they say so when asked.
+
+Account homes are made of symbolic links, which Windows lets an ordinary user
+create only with Developer Mode on (Settings > System > For developers). Then,
+with Git and Go installed, from PowerShell:
+
+```powershell
+git clone https://github.com/orlenko/aiq.git
+cd aiq
+.\install-or-update.ps1        # -NoPull builds the working tree, -NoDaemon skips the task
+```
+
+The script builds `~\.local\bin\aiq.exe`, writes the shims, puts the shim
+directory and `~\.local\bin` first on your user `PATH` (open a new terminal
+afterwards), and installs the daemon as a Task Scheduler task in this user's
+`\aiq\` folder that starts at logon. A shim on Windows is a copy of `aiq.exe`
+named for what it routes (`claude.exe`, `codex.exe`, a launcher's name). aiq
+starts the CLI as its child, inside a job object that ends whatever the CLI
+left running when aiq exits. aiq's data and config folders get an access list
+that admits only you and the system account.
+
 After either installation method, add your first accounts:
 
 ```bash

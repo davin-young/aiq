@@ -207,7 +207,7 @@ func openApp() (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &pool.Pool{Cfg: cfg, St: st, KeepLeases: goos == "windows"}
+	p := &pool.Pool{Cfg: cfg, St: st}
 	p.Command = func(provider string, args, env []string) *exec.Cmd { return providerCommand(provider, args, env) }
 	return &app{cfg: cfg, st: st, pool: p}, nil
 }
@@ -224,6 +224,20 @@ func (a *app) binary(provider string) (string, error) {
 }
 
 func main() {
+	// On Windows a shim is a copy of aiq.exe named for what it routes; started from the
+	// shim directory, it stands for `aiq run`.
+	if goos == "windows" {
+		if exe, err := os.Executable(); err == nil {
+			args, ok, err := shimArgs(exe, os.Args[1:])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aiq:", errorText(err))
+				os.Exit(1)
+			}
+			if ok {
+				os.Args = append([]string{os.Args[0]}, args...)
+			}
+		}
+	}
 	// Navigator admission and failures never consult launchers or their logs.
 	if len(os.Args) > 1 && os.Args[1] == "ui" {
 		if err := cmdUI(os.Args[2:]); err != nil {
@@ -260,6 +274,8 @@ func main() {
 		err = cmdLaunch(args)
 	case "__app":
 		err = cmdApp(args)
+	case "__service":
+		err = cmdService(args)
 	case "run":
 		if len(args) == 0 {
 			err = fmt.Errorf("usage: aiq run <provider> [flags] -- [args]")

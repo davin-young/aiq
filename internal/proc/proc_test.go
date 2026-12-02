@@ -3,6 +3,7 @@ package proc
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -45,6 +46,9 @@ func TestHelperSleep(t *testing.T) {
 }
 
 func TestEnvironReadsAnotherProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Environ refuses on Windows; only long sessions, which Windows does not run yet, use it")
+	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperSleep$")
 	cmd.Env = append(os.Environ(), "AIQ_PROC_HELPER=1", "AIQ_LONG=1", "AIQ_LEASE=42")
 	if err := cmd.Start(); err != nil {

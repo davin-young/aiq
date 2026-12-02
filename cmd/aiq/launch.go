@@ -78,6 +78,12 @@ func inheritedChain(provider string) (chain, bool) {
 	if c.pid == os.Getpid() {
 		return c, true
 	}
+	if goos == "windows" {
+		if wrapperReentry(c.pid) {
+			return c, true
+		}
+		return chain{}, false
+	}
 	if c.pid == os.Getppid() && parentIsShell() {
 		return c, true
 	}
