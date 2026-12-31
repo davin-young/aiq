@@ -66,7 +66,7 @@ func TestWindowsGateCoversEveryCommand(t *testing.T) {
 			if !quiet || err != nil {
 				t.Errorf("%s: quiet %v, err %v; want quiet", name, quiet, err)
 			}
-		case name == "resume" || name == "asks":
+		case name == "asks":
 			if err == nil {
 				t.Errorf("%s without a printing subcommand runs on Windows", name)
 			}
@@ -108,18 +108,20 @@ func TestWindowsGateForms(t *testing.T) {
 		{[]string{"asks", "setup"}, false},
 		{[]string{"asks", "watch"}, false},
 		{[]string{"asks", "service", "status"}, false},
-		{[]string{"resume"}, false},
+		{[]string{"resume"}, true},
 		{[]string{"resume", "--print"}, true},
-		{[]string{"resume", "-p", "abc"}, true},
-		{[]string{"resume", "abc", "--", "-p"}, false},
-		{[]string{"resume", "--", "--print"}, false},
-		{[]string{"resume", "--launcher", "-p"}, false},
-		{[]string{"resume", "--launcher", "x", "--print"}, true},
+		{[]string{"resume", "abc", "--", "-p"}, true},
 		{[]string{"convo"}, true},
 		{[]string{"daemon", "status"}, true},
 		{[]string{"daemon", "install"}, true},
 		{[]string{"doctor"}, true},
-		{[]string{"long", "claude"}, false},
+		{[]string{"long", "claude"}, true},
+		{[]string{"long", "auto", "resume"}, true},
+		{[]string{"long", "list"}, true},
+		{[]string{"claude-hook", "stop"}, true},
+		{[]string{"codex-hook", "stop"}, true},
+		{[]string{"__app", "targets"}, false},
+		{[]string{"ui"}, false},
 		{[]string{"statusline", "install"}, false},
 		{[]string{"statusline", "status"}, true},
 		{[]string{"some-launcher", "--", "hi"}, true},
@@ -129,7 +131,7 @@ func TestWindowsGateForms(t *testing.T) {
 		if quiet || (err == nil) != c.runs {
 			t.Errorf("%q: quiet %v, err %v; want runs=%v", c.args, quiet, err, c.runs)
 		}
-		if err != nil && !strings.Contains(err.Error(), "not supported on Windows yet") {
+		if err != nil && err != errUIPlatform && !strings.Contains(err.Error(), "not supported on Windows yet") {
 			t.Errorf("%q: refusal %q", c.args, err)
 		}
 	}
@@ -263,17 +265,27 @@ func TestWindowsPrintingCommandsWriteOnlyAiqFolders(t *testing.T) {
 	})
 }
 
-// The screens refuse on Windows on their own too, before they take the terminal, in case
-// something reaches them past the gate.
-func TestWindowsScreensRefuse(t *testing.T) {
+// The asks screen refuses on Windows on its own too, before it takes the terminal, in case
+// something reaches it past the gate.
+func TestWindowsAsksScreenRefuses(t *testing.T) {
 	asWindows(t)
-	if _, err := (&menu{}).run(nil); err != errWindowsScreen {
-		t.Errorf("menu: %v", err)
-	}
-	if _, err := (&browser{}).run(); err != errWindowsScreen {
-		t.Errorf("resume browser: %v", err)
-	}
 	if err := runAsksScreen(nil, nil, nil, nil, false); err != errWindowsScreen {
 		t.Errorf("asks screen: %v", err)
+	}
+}
+
+func TestHookProgram(t *testing.T) {
+	for _, c := range []struct{ goos, in, want string }{
+		{"linux", "/usr/local/bin/aiq", "/usr/local/bin/aiq"},
+		{"windows", `C:\Users\dev\.local\bin\aiq.exe`, "C:/Users/dev/.local/bin/aiq.exe"},
+		{"windows", `C:\Users\A Dev\.local\bin\aiq.exe`, `"C:/Users/A Dev/.local/bin/aiq.exe"`},
+	} {
+		old := goos
+		goos = c.goos
+		got := hookProgram(c.in)
+		goos = old
+		if got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.goos, c.in, got, c.want)
+		}
 	}
 }

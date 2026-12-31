@@ -1371,9 +1371,22 @@ aiq daemon install               # launchd (macOS) or systemd --user (Linux)
 ### Windows
 
 aiq runs natively on Windows 10 and 11 for routed launches, accounts, polls,
-status and the daemon. Long sessions (`aiq long`), the start menu, the resume
-browser, the asks screens, the status-line install and `aiq ui` are not there
-yet; they say so when asked.
+status, the daemon, the start menu, the resume browser and long sessions. The
+asks screens, the status-line install and `aiq ui` are not there yet; they say
+so when asked.
+
+A long session on Windows runs in a Herdr terminal (`hc` 0.1.23 was tested),
+as Windows has no tmux: run `aiq long <provider>` in one, or start one with
+`hc run --cwd <workspace> -- aiq long <provider>`. Three things differ from
+macOS and Linux:
+
+- The agent runs in a job object, which ends every process in it when the
+  session's runner goes, so an agent never outlives its runner.
+- Windows has no stop a console program can answer, so a takeover or
+  `aiq long stop` ends the agent at once and the runner puts the console back.
+  Both come at a turn's end, when the provider has written its transcript.
+- A provider's hook command names `aiq.exe` with forward slashes, which cmd,
+  PowerShell and Git Bash all read.
 
 Account homes are made of symbolic links, which Windows lets an ordinary user
 create only with Developer Mode on (Settings > System > For developers). Then,

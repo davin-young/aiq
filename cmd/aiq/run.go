@@ -562,7 +562,7 @@ func cmdRun(provider string, args []string) error {
 			} else if pane := os.Getenv("TMUX_PANE"); pane != "" {
 				tmux.NameWindow(pane, tmux.SafeName(acc.ID))
 			}
-			args, err := longArgs(provider, self, f)
+			args, err := longArgs(provider, hookProgram(self), f)
 			if err != nil {
 				return err
 			}

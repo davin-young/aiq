@@ -275,7 +275,7 @@ func prepareLong(provider, workspace string) {
 		return
 	}
 	geminiDir := paths.RealAgyHome()
-	if changed, err := agy.InstallHooks(geminiDir, self); err != nil {
+	if changed, err := agy.InstallHooks(geminiDir, hookProgram(self)); err != nil {
 		fmt.Fprintln(os.Stderr, "aiq: cannot install agy hooks:", err)
 	} else if changed {
 		fmt.Fprintf(os.Stderr, "aiq: long-session hooks installed in %s (they act only under aiq long)\n", agy.HooksPath(geminiDir))
