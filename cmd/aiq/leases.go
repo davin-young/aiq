@@ -25,7 +25,7 @@ func cmdLeases(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	doc, err := leasesDoc(ctx, paths.StateDB(), pool.HostnameContext, proc.Alive, time.Now())
+	doc, err := leasesDoc(ctx, paths.StateDB(), pool.HostIdentity, proc.Alive, time.Now())
 	if err != nil {
 		return err
 	}

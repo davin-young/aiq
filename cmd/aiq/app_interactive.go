@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/orlenko/aiq/internal/paths"
+	"github.com/orlenko/aiq/internal/proc"
 	"github.com/orlenko/aiq/internal/state"
 	"github.com/orlenko/aiq/internal/transcript"
 )
@@ -48,6 +49,19 @@ type appProcs map[int]appProc
 
 // appProductionProcs is one listing of this machine's processes.
 func appProductionProcs(ctx context.Context) (appProcs, error) {
+	if goos == "windows" {
+		// No ps there: the system's own process table, with each process's parent
+		// and creation time.
+		list, err := proc.List()
+		if err != nil {
+			return nil, err
+		}
+		procs := appProcs{}
+		for pid, info := range list {
+			procs[pid] = appProc{ppid: info.Parent, start: info.Born}
+		}
+		return procs, ctx.Err()
+	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/bin/ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "lstart=")

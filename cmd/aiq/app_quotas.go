@@ -7,6 +7,7 @@ import (
 
 	"github.com/orlenko/aiq/internal/config"
 	"github.com/orlenko/aiq/internal/daemon"
+	"github.com/orlenko/aiq/internal/pool"
 	"github.com/orlenko/aiq/internal/state"
 )
 
@@ -38,6 +39,7 @@ func appProductionQuotas() *navQuotaDeps {
 	local.Fleet = config.Fleet{}
 	deps := navProductionQuotas(&local, func() daemon.PollStatus { return daemon.PollStatus{} })
 	deps.fleet = nil
+	deps.host = pool.HostIdentity
 	return deps
 }
 

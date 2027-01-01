@@ -111,8 +111,8 @@ type appEnv struct {
 }
 
 func appProductionEnv() appEnv {
-	in := navProductionInput()
-	return appEnv{version: version, now: time.Now, identity: pool.HostnameContext, hostname: os.Hostname,
+	in := navProductionInputWithIdentity(pool.HostIdentity)
+	return appEnv{version: version, now: time.Now, identity: pool.HostIdentity, hostname: os.Hostname,
 		dataDir: paths.DataDir(), asksPath: filepath.Join(paths.DataDir(), asksDBName), statePath: paths.StateDB(),
 		input: in, quotas: appProductionQuotas(), resolve: herdr.ResolveTarget,
 		leaseTerminals: appProductionLeaseTerminals, procs: appProductionProcs,

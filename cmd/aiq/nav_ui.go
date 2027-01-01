@@ -38,7 +38,8 @@ Login is per tab and expires after 30 minutes idle or eight hours.
 Browser handoffs are private files under the aiq data directory. Later launches
 prune known files older than ten minutes; without another launch they can remain
 after their one-use links expire. Browser dispatch does not confirm arrival.
-macOS and Linux only; this command never starts or restarts a daemon.
+The browser form is macOS and Linux only; --herdr also runs on Windows. This
+command never starts or restarts a daemon.
 `
 
 var (
@@ -101,7 +102,12 @@ func cmdUI(args []string) error {
 	if len(args) == 1 && args[0] == "--herdr" {
 		return openHerdrUI()
 	}
-	return runUI(context.Background(), args, goos, os.Stdout, uiDependencies{})
+	err := runUI(context.Background(), args, goos, os.Stdout, uiDependencies{})
+	if err == errUIPlatform && goos == "windows" {
+		// The browser form is not on Windows; the Herdr app's tab is.
+		return fmt.Errorf("%w. In the Herdr app, aiq ui --herdr opens the same navigator as a tab", err)
+	}
+	return err
 }
 func canonicalUIData(data string) bool {
 	return utf8.ValidString(data) && filepath.IsAbs(data) && filepath.Clean(data) == data && !strings.ContainsRune(data, 0)

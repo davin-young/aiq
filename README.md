@@ -1371,9 +1371,15 @@ aiq daemon install               # launchd (macOS) or systemd --user (Linux)
 ### Windows
 
 aiq runs natively on Windows 10 and 11 for routed launches, accounts, polls,
-status, the daemon, the start menu, the resume browser and long sessions. The
-asks screens, the status-line install and `aiq ui` are not there yet; they say
-so when asked.
+status, the daemon, the start menu, the resume browser, long sessions and the
+navigator as a tab in the Herdr app (`aiq ui --herdr`). The asks screens, the
+status-line install and the browser form of `aiq ui` are not there yet; they
+say so when asked.
+
+`aiq ui --herdr` installs aiq's mod in the Herdr app and opens its tab, with
+sessions and quotas, and a session started through aiq in a Herdr terminal
+can be gone to from there. It uses no browser and no login. Asks show as not
+enabled until the asks screens run on Windows.
 
 A long session on Windows runs in a Herdr terminal (`hc` 0.1.23 was tested),
 as Windows has no tmux: run `aiq long <provider>` in one, or start one with
