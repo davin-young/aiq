@@ -98,6 +98,26 @@ func TestInstallExeShims(t *testing.T) {
 	}
 }
 
+// A launcher's shim written on its own, by `aiq launcher add` before any `aiq shim
+// install`, knows its aiq too: without the record, starting the launcher by name refused.
+func TestALauncherShimKnowsItsAiq(t *testing.T) {
+	asWindows(t)
+	root := t.TempDir()
+	t.Setenv("AIQ_DATA_DIR", filepath.Join(root, "data"))
+	t.Setenv("AIQ_CONFIG", filepath.Join(root, "config.toml"))
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shim, err := writeLauncherShim("boxed", "claude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := aiqFor(shim); err != nil || got != self {
+		t.Errorf("the launcher shim's aiq = %q, %v; want %q", got, err, self)
+	}
+}
+
 // A shim started again is still a shim: `claude.exe __launch claude -- -p hi` would
 // route another launch, not run the trampoline, and a worker would launch workers until
 // the depth limit refused. What aiq starts again, and names in hooks, is the aiq.exe

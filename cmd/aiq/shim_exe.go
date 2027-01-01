@@ -124,17 +124,6 @@ func installExeShims(cfg *config.Config) error {
 			return err
 		}
 	}
-	// The shims are copies of this aiq; record it so they can start it (selfExe).
-	if self, err := os.Executable(); err != nil {
-		return err
-	} else if !isShim(self) {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(dir, shimOwnerFile), []byte(self+"\n"), 0o600); err != nil {
-			return err
-		}
-	}
 	fmt.Printf("shims written to %s\n\n", dir)
 	fmt.Printf("Put them first on your user PATH (install-or-update.ps1 does this), for example in PowerShell:\n\n")
 	fmt.Printf("  [Environment]::SetEnvironmentVariable('Path', '%s;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')\n\n", dir)
@@ -175,6 +164,13 @@ func writeExeShim(name string) (string, error) {
 	dst := paths.ShimPath(name)
 	if sameFile(self, dst) {
 		return dst, nil // running as this very shim: it is already current
+	}
+	// Every shim is a copy of this aiq. Record it before the copy exists, whichever
+	// command writes the shim, so no shim is without the aiq it starts (selfExe).
+	if !isShim(self) {
+		if err := os.WriteFile(filepath.Join(dir, shimOwnerFile), []byte(self+"\n"), 0o600); err != nil {
+			return "", err
+		}
 	}
 	src, err := os.Open(self)
 	if err != nil {
