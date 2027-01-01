@@ -24,13 +24,10 @@ import (
 // process is not running as a shim. exe is this process's executable and args its
 // arguments after the program name.
 func shimArgs(exe string, args []string) (out []string, ok bool, err error) {
-	if !sameDir(filepath.Dir(exe), paths.ShimsDir()) {
+	if !isShim(exe) {
 		return nil, false, nil
 	}
 	name := strings.ToLower(strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)))
-	if name == "aiq" {
-		return nil, false, nil
-	}
 	for _, p := range config.Providers {
 		if name == p {
 			return append([]string{"run", p, "--"}, args...), true, nil
@@ -46,6 +43,50 @@ func shimArgs(exe string, args []string) (out []string, ok bool, err error) {
 		}
 	}
 	return nil, true, fmt.Errorf("%s is an aiq shim for %q, which is neither a provider nor a registered launcher; remove it or run: aiq shim install", exe, name)
+}
+
+// isShim reports whether the executable exe is a Windows shim: a copy in the shim
+// directory under any name but aiq's.
+func isShim(exe string) bool {
+	if !sameDir(filepath.Dir(exe), paths.ShimsDir()) {
+		return false
+	}
+	return !strings.EqualFold(strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), "aiq")
+}
+
+// shimOwnerFile, in the shim directory, names the aiq.exe the shims are copies of.
+const shimOwnerFile = "aiq-path.txt"
+
+// selfExe is the aiq for this process to start again or to name in a hook: this
+// executable, except in a Windows shim. A shim started again would route a launch, not
+// run the command it was given, so a worker's `claude.exe __launch ...` would launch a
+// worker that launches a worker until the depth limit refuses. A shim answers with the
+// aiq.exe that installed it.
+func selfExe() (string, error) {
+	exe, err := executable()
+	if err != nil || goos != "windows" {
+		return exe, err
+	}
+	return aiqFor(exe)
+}
+
+// executable is os.Executable; tests replace it to stand in a shim.
+var executable = os.Executable
+
+// aiqFor is selfExe for a process whose executable is exe.
+func aiqFor(exe string) (string, error) {
+	if !isShim(exe) {
+		return exe, nil
+	}
+	b, err := os.ReadFile(filepath.Join(paths.ShimsDir(), shimOwnerFile))
+	owner := strings.TrimSpace(string(b))
+	if err != nil || owner == "" {
+		return "", fmt.Errorf("the shim %s has no record of the aiq.exe it belongs to; run: aiq shim install", exe)
+	}
+	if info, err := os.Stat(owner); err != nil || info.IsDir() || isShim(owner) {
+		return "", fmt.Errorf("the shim %s belongs to %s, which is not there; run: aiq shim install", exe, owner)
+	}
+	return owner, nil
 }
 
 // sameDir compares two directory paths the way Windows does: absolute, case ignored.
@@ -80,6 +121,17 @@ func installExeShims(cfg *config.Config) error {
 	}
 	for lname := range cfg.Launchers {
 		if _, err := writeExeShim(lname); err != nil {
+			return err
+		}
+	}
+	// The shims are copies of this aiq; record it so they can start it (selfExe).
+	if self, err := os.Executable(); err != nil {
+		return err
+	} else if !isShim(self) {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, shimOwnerFile), []byte(self+"\n"), 0o600); err != nil {
 			return err
 		}
 	}

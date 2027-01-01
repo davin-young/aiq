@@ -29,12 +29,18 @@ import (
 //
 // Between the child's start and its assignment to the job there is a short window in
 // which a process it starts is not in the job. A CLI starts nothing that early.
+//
+// A CLI installed as a batch file (codex.cmd) runs under cmd.exe; see command.
 func Exec(path string, argv, env []string) error {
+	cmd, err := command(path, argv, env)
+	if err != nil {
+		return err
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	job, err := newKillOnCloseJob()
 	if err != nil {
 		return fmt.Errorf("starting %s: %w", path, err)
 	}
-	cmd := &exec.Cmd{Path: path, Args: argv, Env: env, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 	signal.Ignore(os.Interrupt)
 	if err := cmd.Start(); err != nil {
 		signal.Reset(os.Interrupt)

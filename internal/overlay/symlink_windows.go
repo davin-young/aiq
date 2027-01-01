@@ -3,6 +3,7 @@
 package overlay
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -16,11 +17,17 @@ import (
 // on; without it every link would fail one by one and leave a home that has no settings,
 // history or projects.
 func checkSymlinks(dir string) error {
-	probe := filepath.Join(dir, ".aiq-symlink-probe")
-	os.Remove(probe)
+	// Each call probes under its own name: launches for one account run side by side,
+	// and two probes sharing a name fail each other with "already exists".
+	var id [8]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return err
+	}
+	probe := filepath.Join(dir, fmt.Sprintf(".aiq-symlink-probe-%d-%x", os.Getpid(), id))
 	err := os.Symlink(dir, probe)
 	if err == nil {
 		os.Remove(probe)
+		os.Remove(filepath.Join(dir, ".aiq-symlink-probe")) // left by a version that shared one name
 		return nil
 	}
 	if errors.Is(err, windows.ERROR_PRIVILEGE_NOT_HELD) {

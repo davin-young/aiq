@@ -270,7 +270,7 @@ func prepareLong(provider, workspace string) {
 	if provider != "agy" {
 		return
 	}
-	self, err := os.Executable()
+	self, err := selfExe()
 	if err != nil {
 		return
 	}

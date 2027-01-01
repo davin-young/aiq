@@ -26,7 +26,7 @@ import (
 //
 // Three files under the data directory's services folder describe a service: the task
 // definition (<label>.xml), the environment (<label>.env), and, while it runs, its pid
-// (<label>.pid).
+// and creation time (<label>.pid).
 
 // TaskFolder is the Task Scheduler folder that holds aiq's tasks.
 const TaskFolder = `\aiq\`
@@ -191,39 +191,82 @@ func (s Service) runTask() error {
 	return nil
 }
 
-// taskPID is the pid of the running service, or 0. A pid file can outlive its process
-// and the number be reused, so the pid counts only while its process is an aiq.
-func (s Service) taskPID() int {
-	b, err := os.ReadFile(s.PIDPath())
-	if err != nil {
-		return 0
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	if err != nil || pid <= 0 || !proc.Alive(pid) {
-		return 0
-	}
-	if _, exe, err := proc.Parent(pid); err != nil || !strings.EqualFold(exe, "aiq.exe") {
-		return 0
-	}
-	return pid
+// taskProc is what a service's pid file says: its pid and when that process was
+// created. A pid file outlives its process, and Windows gives the number to the next
+// process that starts, which may be another aiq such as a long session's runner. So the
+// pid alone never names the service; the pid and the creation time do.
+type taskProc struct {
+	pid  int
+	born int64     // creation time in Unix nanoseconds; 0 in a file from before it was recorded
+	file time.Time // when the pid file was written
 }
 
+// readPID reads the pid file. ok is false when there is none or it does not parse.
+func (s Service) readPID() (p taskProc, ok bool) {
+	b, err := os.ReadFile(s.PIDPath())
+	if err != nil {
+		return p, false
+	}
+	info, err := os.Stat(s.PIDPath())
+	if err != nil {
+		return p, false
+	}
+	p.file = info.ModTime()
+	fields := strings.Fields(string(b))
+	if len(fields) < 1 || len(fields) > 2 {
+		return p, false
+	}
+	if p.pid, err = strconv.Atoi(fields[0]); err != nil || p.pid <= 0 {
+		return p, false
+	}
+	if len(fields) == 2 {
+		if p.born, err = strconv.ParseInt(fields[1], 10, 64); err != nil || p.born <= 0 {
+			return p, false
+		}
+	}
+	return p, true
+}
+
+// is reports whether a process with this pid, created at born, is the service that
+// wrote the file. A file without a creation time comes from an earlier version: that
+// service wrote the file after it started, so it is older than the file, and a process
+// that took the number later is younger.
+func (p taskProc) is(born time.Time) bool {
+	if p.born != 0 {
+		return born.UnixNano() == p.born
+	}
+	if _, exe, err := proc.Parent(p.pid); err != nil || !strings.EqualFold(exe, "aiq.exe") {
+		return false
+	}
+	return !born.After(p.file)
+}
+
+// taskPID is the pid of the running service, or 0.
+func (s Service) taskPID() int {
+	p, ok := s.readPID()
+	if !ok || !proc.Alive(p.pid) {
+		return 0
+	}
+	if born, err := proc.Born(p.pid); err != nil || !p.is(born) {
+		return 0
+	}
+	return p.pid
+}
+
+// stopWait is how long a stopped service has to be gone.
+const stopWait = 10 * time.Second
+
 // stopTask ends the task, then the service process it started, which ending the task
-// does not reach.
+// does not reach. It ends that process only: a pid file left by a service that has
+// gone, whose number another process now has, stops nothing.
 func (s Service) stopTask() error {
 	manage("schtasks", "/End", "/TN", s.taskName()) // fails when it is not running or not there
-	pid := s.taskPID()
-	if pid == 0 {
+	p, ok := s.readPID()
+	if !ok {
 		return nil
 	}
-	if err := proc.Terminate(pid); err != nil {
-		return fmt.Errorf("could not stop the service (pid %d): %w", pid, err)
-	}
-	for i := 0; i < 40 && proc.Alive(pid); i++ {
-		time.Sleep(restartPoll)
-	}
-	if proc.Alive(pid) {
-		return fmt.Errorf("the service (pid %d) is still running after being stopped", pid)
+	if _, err := proc.TerminateBorn(p.pid, p.is, stopWait); err != nil {
+		return fmt.Errorf("could not stop the service (pid %d): %w", p.pid, err)
 	}
 	os.Remove(s.PIDPath())
 	return nil
@@ -297,7 +340,12 @@ func RunService(envPath, logPath, pidPath string, self string, args []string) er
 		return err
 	}
 	os.Stdout, os.Stderr = logFile, logFile
-	if err := os.WriteFile(pidPath, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+	// The pid with this process's creation time: see taskProc.
+	id := strconv.Itoa(os.Getpid())
+	if born, err := proc.Born(os.Getpid()); err == nil {
+		id += " " + strconv.FormatInt(born.UnixNano(), 10)
+	}
+	if err := os.WriteFile(pidPath, []byte(id+"\n"), 0o600); err != nil {
 		return err
 	}
 	devNull, err := os.Open(os.DevNull)

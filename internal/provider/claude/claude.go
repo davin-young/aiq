@@ -74,7 +74,7 @@ func baseEnv(inheritAuthEnv bool) []string {
 // stays.
 func (p *Provider) Env(home string, native bool, inheritAuthEnv bool) []string {
 	env := loginEnv(home, native, inheritAuthEnv)
-	if native || slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, tokenEnvVar+"=") }) {
+	if native || slices.ContainsFunc(env, func(kv string) bool { return proc.EnvNamed(kv, tokenEnvVar) }) {
 		return env
 	}
 	if t, ok, _ := loadToken(home); ok {

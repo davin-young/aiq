@@ -181,6 +181,7 @@ func cmdShim(args []string) error {
 		for _, name := range config.Providers {
 			os.Remove(paths.ShimPath(name))
 		}
+		os.Remove(filepath.Join(dir, shimOwnerFile)) // Windows: the aiq.exe the shims named
 		fmt.Printf("shims removed from %s (drop the PATH line from your shell rc)\n", dir)
 		return nil
 	}

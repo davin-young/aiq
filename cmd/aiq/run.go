@@ -553,7 +553,7 @@ func cmdRun(provider string, args []string) error {
 				env = append(env, "AIQ_TERMINAL_PID="+strconv.Itoa(os.Getpid()))
 			}
 
-			self, _ := os.Executable()
+			self, _ := selfExe()
 			prepareLong(provider, workspace)
 			// The account is otherwise invisible from inside the session, and
 			// a takeover changes it; the window name shows it in tmux's bar.

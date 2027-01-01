@@ -1407,6 +1407,12 @@ starts the CLI as its child, inside a job object that ends whatever the CLI
 left running when aiq exits. aiq's data and config folders get an access list
 that admits only you and the system account.
 
+A CLI that npm installed is a batch file (`codex.cmd`), which Windows runs
+through `cmd.exe`. aiq quotes each argument so that `cmd.exe` passes it on
+unchanged, as node, Python and Rust programs read it. One thing cannot pass:
+an argument with a line break, which aiq refuses with a message. Put such a
+prompt on one line or give it on standard input.
+
 After either installation method, add your first accounts:
 
 ```bash
