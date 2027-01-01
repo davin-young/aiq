@@ -10,6 +10,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// Info is one process in a listing: its parent's pid and when it was created.
+type Info struct {
+	Parent int
+	Born   time.Time
+}
+
 // Born is when the process pid was created. Windows hands a pid to a new process as
 // soon as the old one is gone, but a pid together with its creation time names one
 // process for good.

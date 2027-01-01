@@ -38,6 +38,24 @@ func HostnameContext(parent context.Context) (string, error) {
 	})
 }
 
+// HostIdentity is HostnameContext, and on Windows the host name, which is what Hostname
+// answers there. It serves what only reads this machine's own state: the Herdr app
+// bridge and `aiq leases`. The browser navigator keeps HostnameContext, which stays
+// unavailable on Windows along with the navigator unlock.
+func HostIdentity(parent context.Context) (string, error) {
+	if runtime.GOOS != "windows" {
+		return HostnameContext(parent)
+	}
+	if parent == nil || parent.Err() != nil {
+		return "", ErrIdentityUnavailable
+	}
+	name, err := os.Hostname()
+	if err != nil || name == "" || len(name) > 4096 || !utf8.ValidString(name) || parent.Err() != nil {
+		return "", ErrIdentityUnavailable
+	}
+	return name, nil
+}
+
 func readIdentity(parent context.Context, sources identitySources) (string, error) {
 	if parent == nil || sources.machine == nil || sources.probe == nil || sources.hostname == nil {
 		return "", ErrIdentityUnavailable

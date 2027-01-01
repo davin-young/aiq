@@ -10,6 +10,12 @@ import (
 // Born and TerminateBorn serve the Windows service (internal/daemon/service_task.go),
 // which no other system runs.
 
+// Info is one process in a listing: its parent's pid and when it was created.
+type Info struct {
+	Parent int
+	Born   time.Time
+}
+
 func Born(pid int) (time.Time, error) {
 	return time.Time{}, errors.ErrUnsupported
 }

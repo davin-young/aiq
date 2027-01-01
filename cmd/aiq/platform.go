@@ -17,14 +17,13 @@ var goos = runtime.GOOS
 // sessions in a Herdr terminal. Each entry is a command and, where only some of its forms
 // are refused, those subcommands; nil refuses every form.
 //
-//   - __app: the navigator's app bridge, which nothing on Windows has checked.
 //   - asks: the asks screen, its watcher and its service; asks list only reads.
 //   - statusline install: the status line it installs runs aiq's status-line command,
 //     which does nothing on Windows yet (see windowsQuiet), so it would blank the
 //     user's status line.
-//   - ui: the navigator unlock is refused by its own check (errUIPlatform).
+//   - ui: the browser navigator's unlock is refused by its own check (errUIPlatform).
+//     `aiq ui --herdr`, the Herdr app's tab, needs no browser and no login, and runs.
 var windowsRefused = map[string][]string{
-	"__app":      nil,
 	"statusline": {"install"},
 }
 
@@ -46,6 +45,8 @@ func windowsGate(args []string) (quiet bool, err error) {
 	}
 	cmd, rest := args[0], args[1:]
 	switch {
+	case cmd == "ui" && len(rest) == 1 && rest[0] == "--herdr":
+		return false, nil // the Herdr app's tab: no browser, no login
 	case cmd == "ui":
 		o, err := parseUIArgs(rest)
 		if err != nil {
@@ -72,7 +73,7 @@ func errWindowsCommand(args []string) error {
 	if len(args) > 1 {
 		what += " " + args[1]
 	}
-	return fmt.Errorf("aiq %s is not supported on Windows yet. Not on Windows yet: the asks screens (asks list works), statusline install and ui", what)
+	return fmt.Errorf("aiq %s is not supported on Windows yet. Not on Windows yet: the asks screens (asks list works), statusline install and the browser form of ui (ui --herdr works)", what)
 }
 
 // errWindowsScreen is the backstop for the asks screens, which the gate refuses on Windows.

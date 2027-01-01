@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -115,5 +116,34 @@ func TestIdentityContextOwnedNativeQueryCancellation(t *testing.T) {
 	defer cancel()
 	if _, err := runIdentityProbe(ctx, func(context.Context) *exec.Cmd { t.Fatal("insufficient cleanup reserve started a query"); return nil }); err != ErrIdentityUnavailable {
 		t.Fatal("missing reserve not refused")
+	}
+}
+
+// HostIdentity is HostnameContext where that answers. On Windows, where it does not, it
+// is the host name, as Hostname is there, so a lease this machine recorded matches.
+func TestHostIdentity(t *testing.T) {
+	got, err := HostIdentity(context.Background())
+	if runtime.GOOS != "windows" {
+		want, wantErr := HostnameContext(context.Background())
+		if got != want || (err == nil) != (wantErr == nil) {
+			t.Errorf("HostIdentity = %q, %v; HostnameContext = %q, %v", got, err, want, wantErr)
+		}
+		return
+	}
+	name, _ := os.Hostname()
+	if err != nil || got == "" || got != name {
+		t.Errorf("HostIdentity = %q, %v; want the host name", got, err)
+	}
+	// The navigator's own source stays unavailable there.
+	if id, err := HostnameContext(context.Background()); err != ErrIdentityUnavailable || id != "" {
+		t.Errorf("HostnameContext on Windows = %q, %v", id, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if id, err := HostIdentity(ctx); err != ErrIdentityUnavailable || id != "" {
+		t.Errorf("a cancelled HostIdentity = %q, %v", id, err)
+	}
+	if id, err := HostIdentity(nil); err != ErrIdentityUnavailable || id != "" {
+		t.Errorf("HostIdentity(nil) = %q, %v", id, err)
 	}
 }
